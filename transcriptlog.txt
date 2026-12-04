@@ -1,0 +1,22 @@
+Fri Dec  4 12:04:55 2026
+ - Account: 5 - Check Balance - Balance: $0.00
+Fri Dec  4 12:05:24 2026
+ - Account: 5 - Deposit - Amount: $100.00 - Balance: $100.00
+Fri Dec  4 12:05:37 2026
+ - Account: 5 - Withdrawal - Amount: $40.25 - Balance: $59.75
+Fri Dec  4 12:06:39 2026
+ - Account: 5 - Failed Withdrawal - Amount: $500.00 - Balance: $59.75
+Fri Dec  4 12:07:15 2026
+ - Account: 12 - Deposit - Amount: $250.50 - Balance: $250.50
+Fri Dec  4 12:08:00 2026
+ - Account: 12 - Withdrawal - Amount: $250.50 - Balance: $0.00
+Fri Dec  4 12:08:09 2026
+ - Account: 12 - Check Balance - Balance: $0.00
+Fri Dec  4 12:08:17 2026
+ - Account: 0 - Deposit - Amount: $10.00 - Balance: $10.00
+Fri Dec  4 12:08:32 2026
+ - Account: 199 - Deposit - Amount: $1000.00 - Balance: $1000.00
+Fri Dec  4 12:08:44 2026
+ - Account: 199 - Withdrawal - Amount: $0.01 - Balance: $999.99
+Fri Dec  4 12:08:53 2026
+ - Account: 5 - Check Balance - Balance: $59.75
