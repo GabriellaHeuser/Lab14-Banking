@@ -102,6 +102,8 @@ int main(void){
             } else {
                 printf("Error, account numbers must be integers.\n");
             }
+        } else {
+            break;
         }
     }
 
@@ -128,6 +130,7 @@ int client_init()
   if (r<0)
   {
     printf("connect failed\n");
+    exit(1);
   }
   printf("connected ok  ...\n");
   

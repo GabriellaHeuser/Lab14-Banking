@@ -14,6 +14,7 @@
 #include <netinet/in.h>
 #include <arpa/inet.h>
 #include <unistd.h>
+#include <time.h>
 
 // define some constants 
 #define MAX_ACCOUNTS 200
@@ -36,18 +37,27 @@ struct Account {
 
 int server_init();
 int withdraw(struct Account* accounts, int accountNum, double amount);
-void deposit(struct Account* accounts, int accountNum, double amount);
+int deposit(struct Account* accounts, int accountNum, double amount);
+void write_to_log(FILE* fp, int accountNum, char *command, double amount, double balance);
 
 int main(void){
+    //initializing accounts array
     struct Account accounts[MAX_ACCOUNTS];
     for (int i=0; i<MAX_ACCOUNTS; i++){
         accounts[i].num = i;
         accounts[i].balance = 0;
     }
 
-
     char line[MAX];
+    FILE *fp; //filepointer to transcript log
+    fp = fopen("transcriptlog.txt", "w");
+    if (!fp){
+        fputs("Error opening transcript log\n", stderr);
+        exit(1);
+    }
+
     server_init();
+
     while (1) { //Try to accept a client request
         printf("server: accepting new connection ...\n");
         len = sizeof(client_addr);
@@ -84,7 +94,7 @@ int main(void){
 
             //Prompt
             sprintf(line, "Enter command (withdraw, deposit, balance, exit): ");
-            printf("%s\n", line);
+            printf("%s", line);
             n = write(csock, line, MAX);
 
 
@@ -109,9 +119,11 @@ int main(void){
                 }
 
                 if (!withdraw(accounts, clientNum, amount)){
-                    sprintf(line, "Account #: %d updated balance of $%.2f", clientNum, accounts[clientNum].balance);
+                    sprintf(line, "Account #: %d updated balance of $%.2f\n", clientNum, accounts[clientNum].balance);
+                    write_to_log(fp, clientNum, "Withdrawal", amount, accounts[clientNum].balance);
                 } else {
                     sprintf(line, "Account #: %d insufficient funds, mantained balance of $%.2f\n", clientNum, accounts[clientNum].balance);
+                    write_to_log(fp, clientNum, "Failed Withdrawal", amount, accounts[clientNum].balance);
                 }
                 write(csock, line, MAX);
             } else if (!strcmp(line, "deposit")){
@@ -125,17 +137,26 @@ int main(void){
                     break;
                 }
 
-                deposit(accounts, clientNum, amount);
+                if (!deposit(accounts, clientNum, amount)){
+                    sprintf(line, "Account #: %d updated balance of $%.2f\n", clientNum, accounts[clientNum].balance);
+                    write_to_log(fp, clientNum, "Deposit", amount, accounts[clientNum].balance);
+                } else {
+                    sprintf(line, "Cannot deposit negative funds\n");
+                    write_to_log(fp, clientNum, "Failed Deposit", amount, accounts[clientNum].balance);
+                }
 
-                sprintf(line, "Account #: %d updated balance of $%.2f\n", clientNum, accounts[clientNum].balance);
                 write(csock, line, MAX);
             } else if (!strcmp(line, "balance")){
                 printf("Checking Balance.\n");
                 sprintf(line, "Account #: %d with a balance $%.2f\n", clientNum, accounts[clientNum].balance);
+                write_to_log(fp, clientNum, "Check Balance", 0, accounts[clientNum].balance);
                 write(csock, line, MAX);
             } else if (!strcmp(line, "exit")){
+                printf("Client exited, server shutting down\n");
                 close(csock);
-                break;
+                close(mysock);
+                fclose(fp);
+                exit(0);
             } else {
                 sprintf(line, "Invalid Command.\n");
                 printf("%s", line);
@@ -144,7 +165,9 @@ int main(void){
         }
     }
 
-  return 0;
+    close(csock);
+    fclose(fp);
+    return 0;
 }
 
 int server_init()
@@ -173,13 +196,27 @@ int server_init()
 }
 
 int withdraw(struct Account* accounts, int accountNum, double amount){
-    if (amount > accounts[accountNum].balance){
+    if (amount > accounts[accountNum].balance || amount < 0){
         return -1;
     }
     accounts[accountNum].balance -= amount;
     return 0;
 }
 
-void deposit(struct Account* accounts, int accountNum, double amount){
+int deposit(struct Account* accounts, int accountNum, double amount){
+    if (amount < 0){
+        return -1;
+    }
     accounts[accountNum].balance += amount;
+    return 0;
+}
+
+void write_to_log(FILE* fp, int accountNum, char *command, double amount, double balance){
+    time_t now = time(NULL);
+    char *time_str = ctime(&now);
+    if (!strcmp(command, "Check Balance")){
+        fprintf(fp, "%s - Account: %d - %s - Balance: $%.2f\n", time_str, accountNum, command, balance);
+    } else {
+        fprintf(fp, "%s - Account: %d - %s - Amount: $%.2f - Balance: $%.2f\n", time_str, accountNum, command, amount, balance);
+    }
 }
