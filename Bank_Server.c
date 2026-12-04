@@ -25,21 +25,23 @@
 
 char line[BUFLEN];
 struct sockaddr_in server_addr, client_addr;
-int mysock, csock, r, len, n;
+int mysock, csock, r, n;
+socklen_t len;
 
-int server_init();
-
-int main(void){
-    //define array and struct for accounts
-    struct Account {
+struct Account {
         int num;
-        int balance;
+        double balance;
         //char* name;
     };
 
+int server_init();
+int withdraw(struct Account* accounts, int accountNum, double amount);
+void deposit(struct Account* accounts, int accountNum, double amount);
+
+int main(void){
     struct Account accounts[MAX_ACCOUNTS];
     for (int i=0; i<MAX_ACCOUNTS; i++){
-        accounts[i].num = i+1;
+        accounts[i].num = i;
         accounts[i].balance = 0;
     }
 
@@ -59,24 +61,86 @@ int main(void){
   
 
         while(1) {
-            int current = 0;
-            struct Account acc;
+            int clientNum = 0;
 
-            n = read(csock, &current, sizeof(int));
+            n = read(csock, &clientNum, sizeof(int));
             if (n <= 0){
                 printf("server client died, server loops\n");
                 close(csock);
                 break;
             }
 
-            acc = accounts[current - 1];
+            //validate account number
+            if(clientNum < 0 || clientNum >= MAX_ACCOUNTS){
+                clientNum = 0;
+            }
             
             // show the account info
-            sprintf(line, "Account #: %d with a balance $%d\n", acc.num, acc.balance);
+            sprintf(line, "Account #: %d with a balance $%.2f\n", clientNum, accounts[clientNum].balance);
             printf("%s\n", line);
             
             // write back to client
             n = write(csock, line, MAX);
+
+            //Prompt
+            sprintf(line, "Enter command (withdraw, deposit, balance, exit): ");
+            printf("%s\n", line);
+            n = write(csock, line, MAX);
+
+
+            //Get Command
+            n = read(csock, line, MAX);
+            if (n <= 0){
+                printf("server client died, server loops\n");
+                close(csock);
+                break;
+            }
+            line[MAX-1] = '\0'; //ensure null terminator
+            
+            if (!strcmp(line, "withdraw")){
+                printf("Withdrawing.\n");
+                //prompt amount
+                double amount;
+                n = read(csock, &amount, sizeof(double));
+                if (n <= 0){
+                    printf("server client died, server loops\n");
+                    close(csock);
+                    break;
+                }
+
+                if (!withdraw(accounts, clientNum, amount)){
+                    sprintf(line, "Account #: %d updated balance of $%.2f", clientNum, accounts[clientNum].balance);
+                } else {
+                    sprintf(line, "Account #: %d insufficient funds, mantained balance of $%.2f\n", clientNum, accounts[clientNum].balance);
+                }
+                write(csock, line, MAX);
+            } else if (!strcmp(line, "deposit")){
+                printf("Depositing.\n");
+                //prompt amount
+                double amount;
+                n = read(csock, &amount, sizeof(double));
+                if (n <= 0){
+                    printf("server client died, server loops\n");
+                    close(csock);
+                    break;
+                }
+
+                deposit(accounts, clientNum, amount);
+
+                sprintf(line, "Account #: %d updated balance of $%.2f\n", clientNum, accounts[clientNum].balance);
+                write(csock, line, MAX);
+            } else if (!strcmp(line, "balance")){
+                printf("Checking Balance.\n");
+                sprintf(line, "Account #: %d with a balance $%.2f\n", clientNum, accounts[clientNum].balance);
+                write(csock, line, MAX);
+            } else if (!strcmp(line, "exit")){
+                close(csock);
+                break;
+            } else {
+                sprintf(line, "Invalid Command.\n");
+                printf("%s", line);
+                write(csock, line, MAX);
+            }
         }
     }
 
@@ -105,4 +169,17 @@ int server_init()
   printf("server is listening  ...\n");
   listen(mysock, 5); // queue length of 5
   printf("server init done\n");
+  return 0;
+}
+
+int withdraw(struct Account* accounts, int accountNum, double amount){
+    if (amount > accounts[accountNum].balance){
+        return -1;
+    }
+    accounts[accountNum].balance -= amount;
+    return 0;
+}
+
+void deposit(struct Account* accounts, int accountNum, double amount){
+    accounts[accountNum].balance += amount;
 }

@@ -16,6 +16,7 @@
 
 //constants
 #define MAX 256
+#define MAX_ACCOUNTS 200
 #define SERVER_HOST "localhost"
 #define SERVER_IP "127.0.0.1"//"192.168.24.27" //"127.0.0.1" $hostname -I
 #define BUFLEN 256
@@ -32,22 +33,71 @@ int main(void){
     client_init();
     int num;
     int n;
+    double amount;
 
     while (1) {
         printf("Enter account #: ");
+
         if (fgets(buffer, sizeof(buffer), stdin) != NULL) {
             if (strcmp(buffer, "exit\n") == 0) {
                 break;
             }
+
             if (sscanf(buffer, "%d", &num) == 1) {
-                if (num <= 0 || num > 200) {
-                    printf("Error, account numbers must be 1-200\n");
+                if (num < 0 || num >= MAX_ACCOUNTS) {
+                    printf("Error, account numbers must be 0-%d\n", MAX_ACCOUNTS-1);
                 } else {
+                    char command[MAX] = "";
+
+                    //send account num
                     write(sock, &num, sizeof(int));
+
+                    //read balance line from server and print
                     n = read(sock, buffer, BUFLEN);
-                    if (n > 0) {
-                        printf("%s", buffer);
+                    if (n <= 0) {
+                        break;
                     }
+                    printf("%s", buffer);
+                    
+                    //prompting command
+                    n = read(sock, buffer, MAX);
+                    if(n <= 0){
+                        break;
+                    }
+                    printf("%s", buffer);
+
+                    //get command
+                    if(fgets(command, MAX, stdin) == NULL){
+                        break;
+                    }
+                    command[strcspn(command, "\n")] = '\0';
+                    write(sock, command, MAX);
+
+                    //exit if necessary
+                    if(strcmp(command, "exit") == 0){
+                        break;
+                    }
+
+                    //get amount for withdrawl/deposit
+                    if(!strcmp(command, "withdraw") || !strcmp(command, "deposit")){
+                        amount = -1;
+                        while (amount <= 0){
+                            printf("Enter amount: ");
+                            fgets(buffer, BUFLEN, stdin);
+                            if(sscanf(buffer, "%lf", &amount) != 1 || amount <= 0){
+                                printf("Error, amount must be positive. Try again.\n");
+                            }
+                        }
+                        write(sock, &amount, sizeof(double));
+                    }
+
+                    //read final result from server
+                    n = read(sock, buffer, MAX);
+                    if (n<=0){
+                        break;
+                    }
+                    printf("%s", buffer);
+
                 }
             } else {
                 printf("Error, account numbers must be integers.\n");
@@ -82,4 +132,5 @@ int client_init()
   printf("connected ok  ...\n");
   
   printf("client init done\n");
+  return 0;
 }
